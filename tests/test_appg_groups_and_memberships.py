@@ -7,6 +7,47 @@ import pytest
 from ruamel.yaml import YAML
 
 
+def test_officer_status_follows_the_new_register() -> None:
+    """A retained membership list must not carry a previous officer's role forward."""
+    from datetime import date
+
+    from mysoc_validator import Popolo
+
+    from appg_membership.build_data import membership_rows
+    from appg_membership.models import APPG, Member, MemberList, Officer
+    from appg_membership.senedd_lifecycle import SeneddMembershipChecker
+
+    previous = APPG(
+        slug="example",
+        title="Example",
+        officers=[Officer(name="Alex", role="Chair", party="")],
+        members_list=MemberList(
+            source_method="manual",
+            members=[
+                Member(name="Alex", member_type="mp", is_officer=True),
+                Member(name="Sam", member_type="mp"),
+            ],
+        ),
+    )
+    current = APPG(
+        slug="example",
+        title="Example",
+        officers=[Officer(name="Sam", role="Chair", party="")],
+    )
+    current.update_from(previous)
+    checker = SeneddMembershipChecker(Popolo())
+
+    rows = membership_rows([current], checker, date(2026, 1, 1)).set_index("name")
+
+    assert len(rows) == 2
+    assert not rows.at["Alex", "is_officer"]
+    assert pd.isna(rows.at["Alex", "officer_role"])
+    assert rows.at["Alex", "source"] == "manual"
+    assert rows.at["Sam", "is_officer"]
+    assert rows.at["Sam", "officer_role"] == "Chair"
+    assert rows.at["Sam", "source"] == "parliament"
+
+
 def test_package_resources_match_declared_schema() -> None:
     """
     Every configured package resource must contain its declared fields and data.

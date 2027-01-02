@@ -178,7 +178,8 @@ def membership_rows(
                     "canon_name": canon_name,
                     "parliament": str(group.parliament),
                     "appg": group.slug,
-                    "is_officer": officer or member.is_officer,
+                    # Membership lists can outlive a change of registered officers.
+                    "is_officer": officer,
                     "member_type": (
                         ("ms" if is_senedd_member(member) else "other")
                         if senedd
